@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Caderno — anotações com virada de página</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Lora:ital,wght@0,400;0,500;0,600;1,400&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper: #f1e6d2;
+    --paper-2: #e9dbbf;
+    --paper-edge: #d5c19a;
+    --ink: #2a2118;
+    --ink-soft: #6b5a47;
+    --leather: #6b2e27;
+    --leather-dark: #3f1a16;
+    --leather-hi: #8a3c30;
+    --gilt: #b8935a;
+    --gilt-bright: #d9b478;
+    --shadow: rgba(30, 20, 12, 0.35);
+    --bg: #241a15;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    height: 100%;
+    background:
+      radial-gradient(ellipse at 50% -10%, #3a281f 0%, transparent 60%),
+      var(--bg);
+    font-family: 'Lora', serif;
+    color: var(--ink);
+    overflow-x: hidden;
+  }
+
+  /* ---------- top bar ---------- */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 18px clamp(14px, 4vw, 40px) 8px;
+    flex-wrap: wrap;
+  }
+
+  .book-title-input {
+    font-family: 'Fraunces', serif;
+    font-optical-sizing: auto;
+    font-weight: 600;
+    font-size: clamp(20px, 3vw, 28px);
+    color: var(--gilt-bright);
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid transparent;
+    outline: none;
+    padding: 2px 2px;
+    max-width: 60vw;
+  }
+  .book-title-input:focus { border-bottom: 1px solid var(--gilt); }
+  .book-title-input::placeholder { color: #7d6a55; }
+
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  .btn {
+    font-family: 'Work Sans', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    color: var(--paper);
+    background: linear-gradient(180deg, #7a382f, var(--leather-dark));
+    border: 1px solid #522019;
+    border-radius: 6px;
+    padding: 8px 13px;
+    cursor: pointer;
+    transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+    box-shadow: 0 1px 0 rgba(255,255,255,0.08) inset, 0 2px 4px rgba(0,0,0,0.3);
+  }
+  .btn:hover { transform: translateY(-1px); background: linear-gradient(180deg, #8a4237, var(--leather-dark)); }
+  .btn:active { transform: translateY(0); }
+  .btn.ghost {
+    background: transparent;
+    border: 1px solid #5a4a3a;
+    color: var(--gilt-bright);
+  }
+  .btn.ghost:hover { background: rgba(184,147,90,0.1); }
+  .btn.danger { border-color: #5a2a22; }
+
+  input[type="file"] { display: none; }
+
+  /* ---------- book stage ---------- */
+  .stage {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    padding: 10px clamp(8px, 3vw, 30px) 6px;
+  }
+
+  .nav-btn {
+    background: none;
+    border: none;
+    color: var(--gilt);
+    font-size: 34px;
+    cursor: pointer;
+    font-family: 'Fraunces', serif;
+    opacity: 0.55;
+    transition: opacity 0.15s ease, transform 0.15s ease;
+    padding: 6px 10px;
+    user-select: none;
+  }
+  .nav-btn:hover { opacity: 1; transform: scale(1.08); }
+  .nav-btn:disabled { opacity: 0.15; cursor: default; transform: none; }
+
+  .book {
+    position: relative;
+    width: min(640px, 88vw);
+    height: min(78vh, 780px);
+    perspective: 2200px;
+  }
+
+  /* spine on the left */
+  .spine {
+    position: absolute;
+    left: -14px;
+    top: 4px;
+    bottom: 4px;
+    width: 20px;
+    border-radius: 6px 0 0 6px;
+    background: linear-gradient(90deg, var(--leather-dark), var(--leather) 60%, var(--leather-hi));
+    box-shadow: 0 8px 30px var(--shadow), inset -2px 0 4px rgba(0,0,0,0.4);
+    z-index: 1;
+  }
+
+  /* stacked page edges on the right, signature detail */
+  .page-edges {
+    position: absolute;
+    right: -6px;
+    top: 10px;
+    bottom: 10px;
+    width: 10px;
+    background: repeating-linear-gradient(
+      180deg,
+      var(--paper-edge) 0px, var(--paper-edge) 2px,
+      var(--paper-2) 2px, var(--paper-2) 4px
+    );
+    border-radius: 0 4px 4px 0;
+    box-shadow: 2px 0 10px var(--shadow);
+    z-index: 0;
+  }
+
+  .viewport {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    z-index: 2;
+    box-shadow: 0 20px 60px var(--shadow), 0 2px 0 rgba(0,0,0,0.2);
+    border-radius: 3px 8px 8px 3px;
+  }
+
+  .leaf, .peek {
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(circle at 8% 6%, rgba(0,0,0,0.05), transparent 40%),
+      var(--paper);
+    border-radius: 3px 8px 8px 3px;
+    box-shadow: inset 0 0 40px rgba(107, 90, 71, 0.08);
+    padding: clamp(22px, 4vw, 46px) clamp(20px, 4vw, 40px) 50px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .peek {
+    z-index: 1;
+    opacity: 0.9;
+    pointer-events: none;
+  }
+  .peek .peek-label {
+    font-family: 'Work Sans', sans-serif;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    opacity: 0.6;
+  }
+  .peek .peek-title {
+    font-family: 'Fraunces', serif;
+    font-weight: 600;
+    font-size: 20px;
+    color: var(--ink-soft);
+    opacity: 0.55;
+    margin-top: 8px;
+  }
+
+  .leaf {
+    z-index: 3;
+    transform-origin: left center;
+    backface-visibility: hidden;
+    transition: transform 0.55s cubic-bezier(.45,.05,.55,.95);
+    transform: rotateY(0deg);
+  }
+  .leaf.notransition { transition: none !important; }
+  .leaf.turn-fwd { transform: rotateY(-155deg); box-shadow: 30px 0 50px rgba(0,0,0,0.35); }
+  .leaf.origin-right { transform-origin: right center; }
+  .leaf.turn-back { transform: rotateY(155deg); box-shadow: -30px 0 50px rgba(0,0,0,0.35); }
+
+  .page-num {
+    font-family: 'Work Sans', sans-serif;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    color: var(--ink-soft);
+    text-transform: uppercase;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+
+  .page-title {
+    font-family: 'Fraunces', serif;
+    font-weight: 700;
+    font-size: clamp(20px, 3.2vw, 28px);
+    line-height: 1.15;
+    outline: none;
+    border: none;
+    background: transparent;
+    margin-bottom: 14px;
+    color: var(--ink);
+  }
+  .page-title:empty::before { content: attr(data-placeholder); color: #a3907a; }
+
+  .page-content {
+    flex: 1;
+    outline: none;
+    font-family: 'Lora', serif;
+    font-size: clamp(15px, 1.9vw, 17px);
+    line-height: 1.75;
+    color: var(--ink);
+    white-space: pre-wrap;
+    overflow-y: auto;
+  }
+  .page-content:empty::before { content: attr(data-placeholder); color: #a3907a; }
+  .page-content::-webkit-scrollbar { width: 6px; }
+  .page-content::-webkit-scrollbar-thumb { background: var(--paper-edge); border-radius: 3px; }
+
+  /* corner cue */
+  .corner-cue {
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
+    width: 34px;
+    height: 34px;
+    z-index: 4;
+    cursor: pointer;
+    background: linear-gradient(135deg, transparent 50%, var(--gilt) 50%);
+    opacity: 0.55;
+    border-radius: 0 0 4px 0;
+    transition: opacity 0.15s ease, width 0.15s ease, height 0.15s ease;
+  }
+  .corner-cue:hover { opacity: 0.9; width: 42px; height: 42px; }
+
+  .click-zone {
+    position: absolute;
+    top: 0; bottom: 0; width: 15%;
+    z-index: 5;
+    cursor: pointer;
+  }
+  .click-zone.left { left: 0; }
+  .click-zone.right { right: 0; }
+
+  /* ---------- footer ---------- */
+  .footer-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    padding: 10px 16px 26px;
+    flex-wrap: wrap;
+  }
+
+  .progress-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: 'Work Sans', sans-serif;
+    font-size: 12px;
+    color: var(--gilt-bright);
+    letter-spacing: 0.03em;
+  }
+
+  .progress-track {
+    width: min(220px, 40vw);
+    height: 4px;
+    background: #3a2c22;
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--gilt), var(--gilt-bright));
+    transition: width 0.4s ease;
+  }
+
+  .page-tools { display: flex; gap: 8px; }
+
+  /* ---------- index drawer ---------- */
+  .drawer-overlay {
+    position: fixed; inset: 0;
+    background: rgba(15,10,7,0.55);
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.25s ease;
+    z-index: 20;
+  }
+  .drawer-overlay.open { opacity: 1; pointer-events: auto; }
+
+  .drawer {
+    position: fixed;
+    top: 0; bottom: 0; left: 0;
+    width: min(320px, 84vw);
+    background: linear-gradient(180deg, #2c211a, #1e1611);
+    border-right: 1px solid #4a3a2c;
+    transform: translateX(-105%);
+    transition: transform 0.3s cubic-bezier(.3,.7,.3,1);
+    z-index: 21;
+    padding: 22px 16px;
+    overflow-y: auto;
+  }
+  .drawer.open { transform: translateX(0); }
+  .drawer h2 {
+    font-family: 'Fraunces', serif;
+    color: var(--gilt-bright);
+    font-size: 18px;
+    margin: 4px 0 16px 6px;
+  }
+  .drawer-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 10px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    color: #e9dbbf;
+    transition: background 0.12s ease;
+  }
+  .drawer-item:hover { background: rgba(184,147,90,0.12); }
+  .drawer-item.active { background: rgba(184,147,90,0.2); }
+  .drawer-item .di-title {
+    font-family: 'Work Sans', sans-serif;
+    font-size: 13.5px;
+    font-weight: 500;
+  }
+  .drawer-item .di-snippet {
+    font-size: 11.5px;
+    color: #a3907a;
+    margin-top: 2px;
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .di-del {
+    font-size: 15px;
+    color: #a3907a;
+    opacity: 0.5;
+    padding: 2px 6px;
+  }
+  .di-del:hover { opacity: 1; color: #d98a7a; }
+
+  .status-pill {
+    position: fixed;
+    bottom: 14px;
+    right: 16px;
+    font-family: 'Work Sans', sans-serif;
+    font-size: 11px;
+    color: #a3907a;
+    background: rgba(30,22,17,0.7);
+    padding: 5px 10px;
+    border-radius: 20px;
+    opacity: 0;
+    transition: opacity 0.4s ease;
+    z-index: 30;
+  }
+  .status-pill.show { opacity: 1; }
+
+  @media (max-width: 560px) {
+    .book { width: 94vw; height: 68vh; }
+    .topbar { justify-content: center; text-align: center; }
+    .book-title-input { max-width: 90vw; text-align: center; }
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div style="display:flex; align-items:center; gap:10px;">
+    <button class="btn ghost" id="menuBtn" title="Índice">☰ Índice</button>
+    <input class="book-title-input" id="bookTitle" placeholder="Nome do caderno" />
+  </div>
+  <div class="controls">
+    <button class="btn ghost" id="addBtn">+ Nova página</button>
+    <button class="btn ghost" id="exportBtn">Exportar JSON</button>
+    <button class="btn ghost" id="importBtn">Importar JSON</button>
+    <button class="btn ghost danger" id="resetBtn">Limpar tudo</button>
+    <input type="file" id="fileInput" accept="application/json" />
+  </div>
+</div>
+
+<div class="stage">
+  <button class="nav-btn" id="prevBtn">‹</button>
+
+  <div class="book">
+    <div class="spine"></div>
+    <div class="page-edges"></div>
+    <div class="viewport">
+      <div class="peek" id="peek">
+        <div class="peek-label">A seguir</div>
+        <div class="peek-title" id="peekTitle"></div>
+      </div>
+      <div class="leaf" id="leaf">
+        <div class="page-num">
+          <span id="pageLabel">Página 1</span>
+          <span id="pageDate"></span>
+        </div>
+        <div class="page-title" id="pageTitle" contenteditable="true" data-placeholder="Título da anotação…"></div>
+        <div class="page-content" id="pageContent" contenteditable="true" data-placeholder="Comece a escrever…"></div>
+      </div>
+      <div class="click-zone left" id="zoneLeft"></div>
+      <div class="click-zone right" id="zoneRight"></div>
+      <div class="corner-cue" id="cornerCue" title="Virar página"></div>
+    </div>
+  </div>
+
+  <button class="nav-btn" id="nextBtn">›</button>
+</div>
+
+<div class="footer-bar">
+  <div class="page-tools">
+    <button class="btn ghost" id="delBtn">Excluir página</button>
+  </div>
+  <div class="progress-wrap">
+    <span id="pageCounter">1 / 1</span>
+    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+  </div>
+</div>
+
+<div class="drawer-overlay" id="drawerOverlay"></div>
+<div class="drawer" id="drawer">
+  <h2>Índice</h2>
+  <div id="drawerList"></div>
+</div>
+
+<div class="status-pill" id="statusPill">Salvo</div>
+
+<script>
+(function(){
+  const STORAGE_KEY = 'notebook:book';
+  const uid = () => Math.random().toString(36).slice(2, 10);
+
+  let book = { title: '', pages: [] };
+  let currentIndex = 0;
+  let saveTimer = null;
+
+  // ---------- elements ----------
+  const bookTitleEl = document.getElementById('bookTitle');
+  const leafEl = document.getElementById('leaf');
+  const peekEl = document.getElementById('peek');
+  const peekTitleEl = document.getElementById('peekTitle');
+  const pageTitleEl = document.getElementById('pageTitle');
+  const pageContentEl = document.getElementById('pageContent');
+  const pageLabelEl = document.getElementById('pageLabel');
+  const pageDateEl = document.getElementById('pageDate');
+  const pageCounterEl = document.getElementById('pageCounter');
+  const progressFillEl = document.getElementById('progressFill');
+  const statusPill = document.getElementById('statusPill');
+  const drawer = document.getElementById('drawer');
+  const drawerOverlay = document.getElementById('drawerOverlay');
+  const drawerList = document.getElementById('drawerList');
+
+  function defaultBook(){
+    return {
+      title: 'Meu Caderno',
+      pages: [
+        {
+          id: uid(),
+          title: 'Bem-vindo(a)',
+          content: 'Este é o seu caderno digital.\n\nToque nas bordas da página, use as setas do teclado ou os botões ‹ › para virar a página, como em um leitor de e-books.\n\nTudo o que você escrever é salvo automaticamente e pode ser exportado como um arquivo JSON a qualquer momento.',
+          createdAt: new Date().toISOString()
+        }
+      ]
+    };
+  }
+
+  // ---------- persistence ----------
+  async function loadBook(){
+    try{
+      const res = await window.storage.get(STORAGE_KEY, false);
+      if(res && res.value){
+        book = JSON.parse(res.value);
+      } else {
+        book = defaultBook();
+      }
+    } catch(e){
+      book = defaultBook();
+    }
+    if(!book.pages || book.pages.length === 0){
+      book = defaultBook();
+    }
+    currentIndex = 0;
+    render(true);
+  }
+
+  function scheduleSave(){
+    showStatus('Salvando…');
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(saveBook, 450);
+  }
+
+  async function saveBook(){
+    try{
+      const result = await window.storage.set(STORAGE_KEY, JSON.stringify(book), false);
+      if(result){ showStatus('Salvo'); }
+      else { showStatus('Falha ao salvar'); }
+    } catch(e){
+      showStatus('Falha ao salvar');
+    }
+  }
+
+  let statusTimer = null;
+  function showStatus(text){
+    statusPill.textContent = text;
+    statusPill.classList.add('show');
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(() => statusPill.classList.remove('show'), 1400);
+  }
+
+  // ---------- rendering ----------
+  function currentPage(){ return book.pages[currentIndex]; }
+
+  function captureCurrentEdits(){
+    const p = currentPage();
+    if(!p) return;
+    p.title = pageTitleEl.innerText.trim();
+    p.content = pageContentEl.innerText;
+  }
+
+  function render(skipPeek){
+    bookTitleEl.value = book.title || '';
+    const p = currentPage();
+    pageTitleEl.innerText = p.title || '';
+    pageContentEl.innerText = p.content || '';
+    pageLabelEl.textContent = 'Página ' + (currentIndex + 1);
+    pageDateEl.textContent = p.createdAt ? new Date(p.createdAt).toLocaleDateString('pt-BR') : '';
+    pageCounterEl.textContent = (currentIndex + 1) + ' / ' + book.pages.length;
+    progressFillEl.style.width = (((currentIndex + 1) / book.pages.length) * 100) + '%';
+    document.getElementById('prevBtn').disabled = currentIndex === 0;
+    document.getElementById('nextBtn').disabled = currentIndex === book.pages.length - 1;
+    updatePeek();
+    renderDrawer();
+  }
+
+  function updatePeek(nextDir){
+    let idx;
+    if(nextDir === 'back'){
+      idx = currentIndex - 1;
+    } else {
+      idx = currentIndex + 1;
+    }
+    if(idx >= 0 && idx < book.pages.length){
+      peekTitleEl.textContent = book.pages[idx].title || '(sem título)';
+      peekEl.style.visibility = 'visible';
+    } else {
+      peekEl.style.visibility = 'hidden';
+    }
+  }
+
+  function renderDrawer(){
+    drawerList.innerHTML = '';
+    book.pages.forEach((p, i) => {
+      const item = document.createElement('div');
+      item.className = 'drawer-item' + (i === currentIndex ? ' active' : '');
+      const left = document.createElement('div');
+      left.innerHTML = '<div class="di-title">' + (i+1) + '. ' + escapeHtml(p.title || '(sem título)') + '</div>' +
+                        '<div class="di-snippet">' + escapeHtml((p.content||'').slice(0,60)) + '</div>';
+      const del = document.createElement('span');
+      del.className = 'di-del';
+      del.textContent = '✕';
+      del.title = 'Excluir';
+      del.addEventListener('click', (e) => { e.stopPropagation(); deletePage(i); });
+      item.appendChild(left);
+      item.appendChild(del);
+      item.addEventListener('click', () => { jumpTo(i); closeDrawer(); });
+      drawerList.appendChild(item);
+    });
+  }
+
+  function escapeHtml(str){
+    return str.replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+  }
+
+  function jumpTo(i){
+    captureCurrentEdits();
+    currentIndex = i;
+    leafEl.classList.add('notransition');
+    leafEl.classList.remove('turn-fwd','turn-back','origin-right');
+    requestAnimationFrame(() => leafEl.classList.remove('notransition'));
+    render();
+    scheduleSave();
+  }
+
+  // ---------- page turning ----------
+  let animating = false;
+
+  function turn(direction){
+    if(animating) return;
+    if(direction === 'fwd' && currentIndex >= book.pages.length - 1) return;
+    if(direction === 'back' && currentIndex <= 0) return;
+
+    captureCurrentEdits();
+    animating = true;
+    updatePeek(direction);
+
+    if(direction === 'fwd'){
+      leafEl.classList.remove('origin-right');
+      leafEl.classList.add('turn-fwd');
+    } else {
+      leafEl.classList.add('origin-right');
+      leafEl.classList.add('turn-back');
+    }
+
+    const onEnd = () => {
+      leafEl.removeEventListener('transitionend', onEnd);
+      currentIndex += (direction === 'fwd') ? 1 : -1;
+      leafEl.classList.add('notransition');
+      leafEl.classList.remove('turn-fwd','turn-back');
+      render();
+      requestAnimationFrame(() => {
+        leafEl.classList.remove('notransition');
+        leafEl.classList.remove('origin-right');
+        animating = false;
+      });
+      scheduleSave();
+    };
+    leafEl.addEventListener('transitionend', onEnd);
+  }
+
+  // ---------- page management ----------
+  function addPage(){
+    captureCurrentEdits();
+    const newPage = { id: uid(), title: '', content: '', createdAt: new Date().toISOString() };
+    book.pages.splice(currentIndex + 1, 0, newPage);
+    currentIndex += 1;
+    leafEl.classList.add('notransition');
+    leafEl.classList.remove('turn-fwd','turn-back','origin-right');
+    requestAnimationFrame(() => leafEl.classList.remove('notransition'));
+    render();
+    scheduleSave();
+    pageTitleEl.focus();
+  }
+
+  function deletePage(i){
+    if(book.pages.length <= 1){
+      book.pages[0] = { id: uid(), title: '', content: '', createdAt: new Date().toISOString() };
+      currentIndex = 0;
+    } else {
+      book.pages.splice(i, 1);
+      if(currentIndex >= book.pages.length) currentIndex = book.pages.length - 1;
+      else if(i < currentIndex) currentIndex -= 1;
+    }
+    leafEl.classList.add('notransition');
+    leafEl.classList.remove('turn-fwd','turn-back','origin-right');
+    requestAnimationFrame(() => leafEl.classList.remove('notransition'));
+    render();
+    scheduleSave();
+  }
+
+  // ---------- JSON export / import ----------
+  function exportJson(){
+    captureCurrentEdits();
+    const blob = new Blob([JSON.stringify(book, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const safeName = (book.title || 'caderno').trim().replace(/[^\w\-À-ÿ ]+/g,'').replace(/\s+/g,'-') || 'caderno';
+    a.download = safeName + '.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    scheduleSave();
+  }
+
+  function importJson(file){
+    const reader = new FileReader();
+    reader.onload = () => {
+      try{
+        const parsed = JSON.parse(reader.result);
+        if(!parsed.pages || !Array.isArray(parsed.pages) || parsed.pages.length === 0){
+          alert('Arquivo JSON inválido: nenhuma página encontrada.');
+          return;
+        }
+        parsed.pages = parsed.pages.map(p => ({
+          id: p.id || uid(),
+          title: p.title || '',
+          content: p.content || '',
+          createdAt: p.createdAt || new Date().toISOString()
+        }));
+        book = { title: parsed.title || 'Caderno importado', pages: parsed.pages };
+        currentIndex = 0;
+        leafEl.classList.add('notransition');
+        leafEl.classList.remove('turn-fwd','turn-back','origin-right');
+        requestAnimationFrame(() => leafEl.classList.remove('notransition'));
+        render();
+        scheduleSave();
+      } catch(e){
+        alert('Não foi possível ler este arquivo JSON.');
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  // ---------- drawer ----------
+  function openDrawer(){ drawer.classList.add('open'); drawerOverlay.classList.add('open'); renderDrawer(); }
+  function closeDrawer(){ drawer.classList.remove('open'); drawerOverlay.classList.remove('open'); }
+
+  // ---------- event wiring ----------
+  document.getElementById('nextBtn').addEventListener('click', () => turn('fwd'));
+  document.getElementById('prevBtn').addEventListener('click', () => turn('back'));
+  document.getElementById('zoneRight').addEventListener('click', () => turn('fwd'));
+  document.getElementById('zoneLeft').addEventListener('click', () => turn('back'));
+  document.getElementById('cornerCue').addEventListener('click', () => turn('fwd'));
+
+  document.getElementById('addBtn').addEventListener('click', addPage);
+  document.getElementById('delBtn').addEventListener('click', () => deletePage(currentIndex));
+  document.getElementById('exportBtn').addEventListener('click', exportJson);
+  document.getElementById('importBtn').addEventListener('click', () => document.getElementById('fileInput').click());
+  document.getElementById('fileInput').addEventListener('change', (e) => {
+    if(e.target.files && e.target.files[0]) importJson(e.target.files[0]);
+    e.target.value = '';
+  });
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    if(confirm('Isso vai apagar todas as páginas salvas neste navegador. Continuar?')){
+      book = defaultBook();
+      currentIndex = 0;
+      render();
+      saveBook();
+    }
+  });
+
+  document.getElementById('menuBtn').addEventListener('click', openDrawer);
+  drawerOverlay.addEventListener('click', closeDrawer);
+
+  bookTitleEl.addEventListener('input', () => { book.title = bookTitleEl.value; scheduleSave(); });
+  pageTitleEl.addEventListener('input', () => { captureCurrentEdits(); scheduleSave(); });
+  pageContentEl.addEventListener('input', () => { captureCurrentEdits(); scheduleSave(); });
+  pageTitleEl.addEventListener('keydown', (e) => { if(e.key === 'Enter'){ e.preventDefault(); pageContentEl.focus(); } });
+
+  document.addEventListener('keydown', (e) => {
+    const tag = document.activeElement.tagName;
+    const editing = document.activeElement.isContentEditable;
+    if(editing) return;
+    if(e.key === 'ArrowRight') turn('fwd');
+    if(e.key === 'ArrowLeft') turn('back');
+    if(e.key === 'Escape') closeDrawer();
+  });
+
+  loadBook();
+})();
+</script>
+</body>
+</html>
