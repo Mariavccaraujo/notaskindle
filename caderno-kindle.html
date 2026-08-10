@@ -6,6 +6,7 @@
 <title>Caderno — anotações com virada de página</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Lora:ital,wght@0,400;0,500;0,600;1,400&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
   :root{
     --paper: #f1e6d2;
@@ -403,6 +404,7 @@
     <button class="btn ghost" id="addBtn">+ Nova página</button>
     <button class="btn ghost" id="exportBtn">Exportar JSON</button>
     <button class="btn ghost" id="importBtn">Importar JSON</button>
+    <button class="btn ghost" id="pdfBtn">Gerar PDF</button>
     <button class="btn ghost danger" id="resetBtn">Limpar tudo</button>
     <input type="file" id="fileInput" accept="application/json" />
   </div>
@@ -721,6 +723,89 @@
     reader.readAsText(file);
   }
 
+  // ---------- PDF export ----------
+  function generatePdf(){
+    captureCurrentEdits();
+    if(!window.jspdf){
+      alert('Não foi possível carregar o gerador de PDF. Verifique sua conexão e tente novamente.');
+      return;
+    }
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF('p', 'mm', 'a4');
+
+    const cInk = [42, 33, 24];      // marrom quase preto, mesma família da tinta do caderno
+    const cSoft = [107, 90, 71];    // marrom suave para metadados
+    const cGilt = [138, 105, 61];   // dourado do caderno, usado com moderação
+
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const marginX = 18;
+    const contentWidth = pageWidth - marginX * 2;
+
+    // capa
+    doc.setFillColor(...cInk);
+    doc.rect(0, 0, pageWidth, doc.internal.pageSize.getHeight(), 'F');
+    doc.setTextColor(230, 214, 184);
+    doc.setFont('times', 'bold');
+    doc.setFontSize(28);
+    const title = book.title || 'Meu Caderno';
+    doc.text(title, pageWidth / 2, 130, { align: 'center', maxWidth: contentWidth });
+    doc.setFont('times', 'normal');
+    doc.setFontSize(11);
+    doc.setTextColor(184, 147, 90);
+    doc.text(book.pages.length + (book.pages.length === 1 ? ' página' : ' páginas'), pageWidth / 2, 145, { align: 'center' });
+    doc.setFontSize(9);
+    doc.setTextColor(150, 130, 105);
+    doc.text(new Date().toLocaleDateString('pt-BR'), pageWidth / 2, 152, { align: 'center' });
+
+    book.pages.forEach((p, i) => {
+      doc.addPage();
+      let y = 24;
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9);
+      doc.setTextColor(...cGilt);
+      doc.text('PÁGINA ' + (i + 1) + ' / ' + book.pages.length, marginX, y);
+      if(p.createdAt){
+        doc.text(new Date(p.createdAt).toLocaleDateString('pt-BR'), pageWidth - marginX, y, { align: 'right' });
+      }
+      y += 5;
+      doc.setDrawColor(213, 193, 154);
+      doc.setLineWidth(0.3);
+      doc.line(marginX, y, pageWidth - marginX, y);
+      y += 10;
+
+      doc.setFont('times', 'bold');
+      doc.setFontSize(18);
+      doc.setTextColor(...cInk);
+      const titleLines = doc.splitTextToSize(p.title || '(sem título)', contentWidth);
+      doc.text(titleLines, marginX, y);
+      y += titleLines.length * 7.5 + 6;
+
+      doc.setFont('times', 'normal');
+      doc.setFontSize(12);
+      doc.setTextColor(...cInk);
+      const bodyText = p.content || '';
+      const paragraphs = bodyText.split('\n');
+      const pageHeight = doc.internal.pageSize.getHeight();
+      const bottomMargin = 22;
+
+      paragraphs.forEach(paragraph => {
+        const lines = paragraph.length ? doc.splitTextToSize(paragraph, contentWidth) : [''];
+        lines.forEach(line => {
+          if(y > pageHeight - bottomMargin){
+            doc.addPage();
+            y = 24;
+          }
+          doc.text(line, marginX, y);
+          y += 6.5;
+        });
+      });
+    });
+
+    const safeName = (book.title || 'caderno').trim().replace(/[^\w\-À-ÿ ]+/g,'').replace(/\s+/g,'-') || 'caderno';
+    doc.save(safeName + '.pdf');
+  }
+
   // ---------- drawer ----------
   function openDrawer(){ drawer.classList.add('open'); drawerOverlay.classList.add('open'); renderDrawer(); }
   function closeDrawer(){ drawer.classList.remove('open'); drawerOverlay.classList.remove('open'); }
@@ -735,6 +820,7 @@
   document.getElementById('addBtn').addEventListener('click', addPage);
   document.getElementById('delBtn').addEventListener('click', () => deletePage(currentIndex));
   document.getElementById('exportBtn').addEventListener('click', exportJson);
+  document.getElementById('pdfBtn').addEventListener('click', generatePdf);
   document.getElementById('importBtn').addEventListener('click', () => document.getElementById('fileInput').click());
   document.getElementById('fileInput').addEventListener('change', (e) => {
     if(e.target.files && e.target.files[0]) importJson(e.target.files[0]);
